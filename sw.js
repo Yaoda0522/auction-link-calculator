@@ -10,7 +10,7 @@
 */
 
 // Change this name when you add or rename files, so old copies get cleaned up.
-const CACHE = "auction-calc-v2";
+const CACHE = "auction-calc-v3";
 
 const FILES = [
   "./",

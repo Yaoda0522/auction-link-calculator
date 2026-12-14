@@ -110,7 +110,7 @@
       position: relative;
       max-width: 480px;
       margin: 0 auto;
-      padding: calc(32px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+      padding: calc(32px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));   /* bottom room for the tab bar */
     }
     @media (min-width: 600px) { .page { padding-top: 64px; } }
 
@@ -378,8 +378,24 @@
     .legend .name { display: block; font-size: 13px; color: var(--muted); }
     .legend .val { display: block; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-    /* ----- Copy + Reset ----- */
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    /* ----- Buttons under the results ----- */
+    .primary-btn {
+      width: 100%;
+      min-height: 54px;
+      border: 0;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      box-shadow: 0 10px 22px -10px var(--accent);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s var(--ease), opacity 0.2s, box-shadow 0.2s;
+    }
+    .primary-btn:disabled { opacity: 0.4; box-shadow: none; cursor: default; transform: none; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
     .actions button {
       min-height: 50px;
       border: 0;
@@ -391,13 +407,180 @@
       -webkit-tap-highlight-color: transparent;
       transition: transform 0.12s var(--ease), opacity 0.2s, box-shadow 0.2s;
     }
-    #copy { color: #fff; background: linear-gradient(135deg, var(--accent-2), var(--accent)); box-shadow: 0 10px 22px -10px var(--accent); }
-    #copy:disabled { opacity: 0.4; box-shadow: none; cursor: default; transform: none; }
-    #reset { color: var(--text); background: var(--track); }
+    .actions button { color: var(--text); background: var(--track); }
+    .actions button:disabled { opacity: 0.4; cursor: default; transform: none; }
 
     .disclaimer { margin: 18px 10px 0; font-size: 13px; text-align: center; color: rgba(255, 255, 255, 0.5); }
     .disclaimer.small { margin-top: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.4); }
     .disclaimer a { color: rgba(255, 255, 255, 0.7); }
+
+    /* ----- Bid ladder ----- */
+    .ladder { margin-top: 22px; }
+    .label-note { float: right; text-transform: none; letter-spacing: 0; font-weight: 500; }
+    .ladder-rows { border: 1.5px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff; }
+    .ladder-row {
+      display: grid;
+      grid-template-columns: 1fr auto 64px;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: #fff;
+      font: inherit;
+      font-size: 16px;
+      color: var(--text);
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ladder-row:first-child { border-top: 0; }
+    button.ladder-row { cursor: pointer; }
+    button.ladder-row:active { transform: none; background: var(--track); }
+    .ladder-row .lt { font-weight: 700; justify-self: end; }
+    .ladder-row .tag { justify-self: end; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .ladder-row.current { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+    .ladder-row.current .tag { color: var(--accent-text); }
+    .ladder-row.fits .lt { color: var(--good); }
+    .ladder-row.over .lt, .ladder-row.over .tag { color: var(--bad); }
+
+    /* ----- Other tabs: watchlist, log, history ----- */
+    .view-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .view-head h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+    .view-sub { margin: -8px 0 0; color: var(--muted); font-size: 15px; }
+    .small-btn {
+      flex: none;
+      min-height: 38px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s var(--ease);
+    }
+    .small-btn:disabled { opacity: 0.4; cursor: default; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .empty { margin: 0; padding: 20px 18px; text-align: center; color: var(--muted); background: var(--track); border-radius: 18px; font-size: 15px; }
+    .item { padding: 14px 16px; background: #fff; border: 1.5px solid var(--line); border-radius: 18px; animation: rowIn 0.3s var(--ease) both; }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .item-name { font-weight: 700; overflow-wrap: anywhere; }
+    .item-meta { margin-top: 2px; font-size: 13px; color: var(--muted); }
+    .item-right { text-align: right; flex: none; }
+    .item-right small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .item-big { font-size: 24px; font-weight: 800; color: var(--accent-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .item-actions button { min-height: 42px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; background: var(--track); color: var(--text); -webkit-tap-highlight-color: transparent; transition: transform 0.12s var(--ease); }
+    .item-actions .won { color: #fff; background: linear-gradient(135deg, var(--accent-2), var(--accent)); }
+    .x-btn { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--track); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+    .log-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; }
+    .log-row .grow { flex: 1; min-width: 0; }
+    .log-total { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .month-head { display: flex; justify-content: space-between; margin: 10px 2px 0; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { padding: 12px 14px; background: var(--track); border-radius: 16px; min-width: 0; }
+    .stat .k { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    .stat .v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .stat .n { font-size: 12px; color: var(--muted); }
+    .stat.accent .v { color: var(--accent-text); }
+    .hist { display: block; width: 100%; text-align: left; padding: 12px 14px; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; font: inherit; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .hist:active { transform: scale(0.98); }
+    .hist b { font-variant-numeric: tabular-nums; }
+
+    /* ----- Bottom tab bar ----- */
+    .tabbar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 10;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: rgba(19, 20, 23, 0.86);
+      -webkit-backdrop-filter: blur(20px) saturate(1.4);
+      backdrop-filter: blur(20px) saturate(1.4);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .tabbar-inner { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 480px; margin: 0 auto; }
+    .tabbar button {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-height: 52px;
+      padding: 4px 0 0;
+      border: 0;
+      background: none;
+      color: rgba(255, 255, 255, 0.55);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.2s, transform 0.12s var(--ease);
+    }
+    .tabbar button[aria-current="page"] { color: var(--accent-2); }
+    .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .badge {
+      position: absolute;
+      top: 0; left: calc(50% + 6px);
+      min-width: 18px; height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+    }
+
+    /* ----- Pop-up sheet (for names and amounts) ----- */
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      margin: auto auto 0;
+      padding: 0;
+      border: 0;
+      border-radius: 26px 26px 0 0;
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.4);
+    }
+    .sheet[open] { animation: sheetUp 0.3s var(--ease); }
+    .sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+    @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
+    @media (min-width: 600px) { .sheet { margin: auto; border-radius: 26px; } }
+    .sheet form { display: flex; flex-direction: column; gap: 14px; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); }
+    .sheet h3 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+    .sheet-note { margin: -6px 0 0; color: var(--muted); font-size: 14px; }
+    .sheet-error { margin: 0; color: var(--bad); font-size: 14px; font-weight: 600; }
+    .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+    .sheet-actions button { min-height: 50px; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; background: var(--track); color: var(--text); }
+    .sheet-actions button[type="submit"] { color: #fff; background: linear-gradient(135deg, var(--accent-2), var(--accent)); }
+
+    /* ----- Little confirmation message ----- */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      z-index: 20;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      transform: translate(-50%, 10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.25s var(--ease);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
     /* Screen readers only: hidden visually, still read aloud */
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -422,7 +605,7 @@
       <p class="tagline">Your real all in cost at Vista Auction and MacBid.</p>
     </header>
 
-    <main class="card">
+    <main class="card view" id="view-calc">
       <!-- Auction toggle. "data-auction" is a custom tag the script reads. -->
       <div class="pills" id="auction-pills" role="group" aria-label="Auction">
         <span class="pill-indicator"></span>
@@ -472,14 +655,44 @@
           <span class="seg c-bid"></span><span class="seg c-premium"></span><span class="seg c-lot"></span><span class="seg c-tax"></span>
         </div>
         <ul class="legend" id="legend"></ul>
+
+        <!-- Bid ladder: totals for bids just below and above yours -->
+        <div class="ladder">
+          <p class="label">Bid ladder <span class="label-note" id="ladder-note"></span></p>
+          <div class="ladder-rows" id="ladder-rows"></div>
+        </div>
       </section>
       <p class="sr-only" id="total-live" aria-live="polite"></p>
 
+      <!-- Main button: "Save win to log" in Bid mode, "Add to watchlist" in Budget mode -->
+      <button type="button" class="primary-btn" id="primary" disabled>Save win to log</button>
       <div class="actions">
-        <button type="button" id="copy" disabled>Copy Results</button>
+        <button type="button" id="share" disabled>Share</button>
+        <button type="button" id="copy" disabled>Copy</button>
         <button type="button" id="reset">Reset</button>
       </div>
     </main>
+
+    <!-- Watchlist tab -->
+    <section class="card view" id="view-watch" hidden>
+      <div class="view-head"><h2>Watchlist</h2><button type="button" class="small-btn" id="watch-add">+ Add item</button></div>
+      <p class="view-sub">Items you're bidding on and the most you'd pay all-in. The app works out your max bid.</p>
+      <div class="list" id="watch-list"></div>
+    </section>
+
+    <!-- Spending log tab -->
+    <section class="card view" id="view-log" hidden>
+      <div class="view-head"><h2>Spending log</h2><button type="button" class="small-btn" id="log-export">Export CSV</button></div>
+      <div class="stats" id="log-stats"></div>
+      <div class="list" id="log-list"></div>
+    </section>
+
+    <!-- History tab -->
+    <section class="card view" id="view-history" hidden>
+      <div class="view-head"><h2>History</h2><button type="button" class="small-btn" id="history-clear">Clear</button></div>
+      <p class="view-sub">Your last 20 calculations. Tap one to open it again.</p>
+      <div class="list" id="history-list"></div>
+    </section>
 
     <p class="disclaimer">
       Estimated total only. Confirm the final total on the official auction invoice.
@@ -489,6 +702,45 @@
       Not affiliated with Vista Auction or MacBid. · <a href="privacy.html">Privacy</a>
     </p>
   </div>
+
+  <!-- Bottom tab bar (icons are tiny drawings made of lines) -->
+  <nav class="tabbar" aria-label="Sections">
+    <div class="tabbar-inner" id="tabbar">
+      <button type="button" data-view="calc">
+        <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/></svg>
+        Calculator
+      </button>
+      <button type="button" data-view="watch">
+        <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        Watchlist
+        <span class="badge" id="watch-badge" hidden></span>
+      </button>
+      <button type="button" data-view="log">
+        <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>
+        Log
+      </button>
+      <button type="button" data-view="history">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        History
+      </button>
+    </div>
+  </nav>
+
+  <!-- Pop-up sheet used to type a name or an amount -->
+  <dialog class="sheet" id="sheet">
+    <form id="sheet-form">
+      <h3 id="sheet-title"></h3>
+      <p class="sheet-note" id="sheet-note"></p>
+      <div class="list" id="sheet-fields"></div>
+      <p class="sheet-error" id="sheet-error"></p>
+      <div class="sheet-actions">
+        <button type="button" id="sheet-cancel">Cancel</button>
+        <button type="submit" id="sheet-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- =================================================================
        PART 3: THE BRAIN
@@ -657,7 +909,7 @@
       if (state.mode === "total") {
         if (!amount) return { hint: "Enter your winning bid to see the total." };   // !amount catches null AND 0
         const c = costForBid(amount, lot, rate);
-        return { rows: invoiceRows(c, rate), cost: c };
+        return { rows: invoiceRows(c, rate), cost: c, amount, lot, rate };
       }
 
       // Mode 2
@@ -676,6 +928,7 @@
         rows: invoiceRows(c, rate),
         cost: c,
         after: ["One dollar higher would cost", money(costForBid(safe + 100, lot, rate).total)],
+        amount, lot, rate, safe,
       };
     }
 
@@ -786,6 +1039,10 @@
         $("hint").hidden = false;
         $("results").hidden = true;
         $("copy").disabled = true;
+        $("share").disabled = true;
+        lastResult = null;
+        updatePrimary();
+        scheduleHistory(null);
         $("total-live").textContent = "";
         copyText = "";
         lastShape = "hint";
@@ -839,6 +1096,11 @@
 
       copyText = lines.join("\n");
       $("copy").disabled = false;
+      $("share").disabled = false;
+      lastResult = r;
+      updatePrimary();
+      showLadder(r);
+      scheduleHistory(r);
     }
 
 
@@ -940,7 +1202,8 @@
         area.remove();
       }
       $("copy").textContent = ok ? "Copied!" : "Couldn't copy";
-      setTimeout(() => ($("copy").textContent = "Copy Results"), 1500);
+      setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+      if (ok) flushHistory();
     }
 
     // ---- Connect everything: "when THIS happens, run THAT" ----
@@ -965,11 +1228,678 @@
       render();
     });
 
+
+    /* ---------------------------------------------------------------
+       E. EXTRA FEATURES
+          tabs · pop-up sheet · bid ladder · watchlist · spending log ·
+          history · share as picture
+       Everything is saved ONLY on this device (localStorage), never sent anywhere.
+       --------------------------------------------------------------- */
+
+    // ---- Saving lists on the device ----
+    const KEYS = {
+      watch: "alc-watchlist-v1",
+      log: "alc-log-v1",
+      history: "alc-history-v1",
+    };
+
+    function loadList(key) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveList(key, list) {
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* storage full or blocked */ }
+    }
+
+    let watchlist = loadList(KEYS.watch);     // items you're bidding on
+    let spendLog = loadList(KEYS.log);        // wins you saved
+    let calcHistory = loadList(KEYS.history); // last 20 calculations
+    let lastResult = null;                    // what the calculator shows right now
+
+    // A short random id so we can find an item again (e.g. to delete it).
+    const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+    // Find a pickup location by auction + id (falls back to the first one).
+    function locationOf(auctionKey, locationId) {
+      const auction = AUCTIONS[auctionKey] || AUCTIONS.vista;
+      return auction.locations.find((l) => l.id === locationId) || auction.locations[0];
+    }
+
+    // 7500 → "75", 7550 → "75.50" (for putting a number back in a box)
+    const amountText = (cents) => (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+
+    // Make an element with a class and text in one line.
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;   // textContent = always safe, even for names you type
+      return node;
+    }
+
+    function emptyNote(text) {
+      return el("p", "empty", text);
+    }
+
+    // "5 min ago", "2 h ago", "Dec 3"
+    function timeAgo(time) {
+      const seconds = (Date.now() - time) / 1000;
+      if (seconds < 60) return "just now";
+      if (seconds < 3600) return Math.floor(seconds / 60) + " min ago";
+      if (seconds < 86400) return Math.floor(seconds / 3600) + " h ago";
+      if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + " d ago";
+      return new Date(time).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
+
+
+    // ---- Tabs ----
+    function showView(name) {
+      document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "view-" + name));
+      document.querySelectorAll("#tabbar button").forEach((b) => {
+        if (b.dataset.view === name) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      });
+      if (name === "watch") renderWatch();
+      if (name === "log") renderLog();
+      if (name === "history") renderHistory();
+      window.scrollTo(0, 0);
+    }
+
+
+    // ---- Little "Saved!" message ----
+    function toast(message) {
+      const t = $("toast");
+      t.textContent = message;
+      t.classList.add("show");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+
+    // ---- Pop-up sheet ----
+    // openSheet({ title, note, fields: [{ id, label, value, placeholder, money }], saveLabel, onSave })
+    // onSave gets the typed values. Return an error message to keep the sheet open, or nothing to close it.
+    let sheetOnSave = null;
+
+    function openSheet({ title, note, fields, saveLabel, onSave }) {
+      $("sheet-title").textContent = title;
+      $("sheet-note").textContent = note || "";
+      $("sheet-note").hidden = !note;
+      $("sheet-error").textContent = "";
+      $("sheet-save").textContent = saveLabel || "Save";
+
+      const box = $("sheet-fields");
+      box.replaceChildren();
+      for (const f of fields) {
+        const wrap = el("div");
+        const label = el("label", "label", f.label);
+        label.htmlFor = "f-" + f.id;
+        const input = el("input", "text-input");
+        input.id = "f-" + f.id;
+        input.type = "text";
+        input.autocomplete = "off";
+        input.value = f.value || "";
+        input.placeholder = f.placeholder || "";
+        input.maxLength = f.money ? 14 : 60;
+        if (f.money) input.inputMode = "decimal";
+        wrap.append(label, input);
+        box.append(wrap);
+      }
+
+      sheetOnSave = onSave;
+      $("sheet").showModal();
+    }
+
+    $("sheet-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const values = {};
+      $("sheet-fields").querySelectorAll("input").forEach((i) => (values[i.id.slice(2)] = i.value));
+      const error = sheetOnSave ? sheetOnSave(values) : null;
+      if (error) { $("sheet-error").textContent = error; return; }
+      $("sheet").close();
+    });
+    $("sheet-cancel").addEventListener("click", () => $("sheet").close());
+
+
+    // ---- Main button under the results ----
+    function updatePrimary() {
+      const button = $("primary");
+      button.textContent = state.mode === "total" ? "Save win to log" : "Add to watchlist";
+      button.disabled = !lastResult;
+    }
+
+    $("primary").addEventListener("click", () => {
+      if (!lastResult) return;
+      flushHistory();
+      if (state.mode === "total") saveWinFromCalculator();
+      else addWatchFromCalculator();
+    });
+
+
+    // ---- Bid ladder ----
+    // How far apart the rows are: small bids in $1 steps, bigger bids in bigger steps.
+    function ladderStep(cents) {
+      const dollars = cents / 100;
+      if (dollars < 20) return 100;
+      if (dollars < 100) return 500;
+      if (dollars < 500) return 1000;
+      if (dollars < 2000) return 2500;
+      return 10000;
+    }
+
+    function showLadder(r) {
+      const box = $("ladder-rows");
+      box.replaceChildren();
+      const isBidMode = state.mode === "total";
+      const center = isBidMode ? r.cost.bid : r.safe;
+      const budget = isBidMode ? null : r.amount;
+      const step = ladderStep(center);
+      $("ladder-note").textContent = isBidMode ? "Tap a row to use it" : "Green fits your budget";
+
+      for (let k = -3; k <= 3; k++) {
+        const bid = center + k * step;
+        if (bid <= 0) continue;
+        const total = costForBid(bid, r.lot, r.rate).total;
+        const over = budget !== null && total > budget;
+
+        const row = el(isBidMode ? "button" : "div", "ladder-row");
+        if (k === 0) row.classList.add("current");
+        if (budget !== null) row.classList.add(over ? "over" : "fits");
+        row.append(
+          el("span", "", "Bid " + money(bid)),
+          el("span", "lt", money(total)),
+          el("span", "tag", k === 0 ? (isBidMode ? "Yours" : "Safe") : over ? "Over" : "")
+        );
+        if (isBidMode) {
+          row.type = "button";
+          row.addEventListener("click", () => setAmount(amountText(bid)));
+        }
+        box.append(row);
+      }
+    }
+
+
+    // ---- Watchlist ----
+    function addWatch(name, maxCents, auctionKey, locationId) {
+      watchlist.unshift({
+        id: newId(),
+        name: name.trim() || "Item",
+        max: maxCents,
+        auction: auctionKey,
+        location: locationId,
+        created: Date.now(),
+      });
+      saveList(KEYS.watch, watchlist);
+      renderWatch();
+    }
+
+    function addWatchFromCalculator() {
+      const r = lastResult;
+      const auctionKey = state.auction;
+      const loc = currentLocation();
+      openSheet({
+        title: "Add to watchlist",
+        note: "Max all-in " + money(r.amount) + " → bid up to " + money(r.safe) + " · " + AUCTIONS[auctionKey].name + ", " + loc.label,
+        fields: [{ id: "name", label: "Item name", placeholder: "What are you watching?" }],
+        saveLabel: "Add",
+        onSave: (v) => {
+          addWatch(v.name, r.amount, auctionKey, loc.id);
+          toast("Added to watchlist");
+        },
+      });
+    }
+
+    $("watch-add").addEventListener("click", () => {
+      const auctionKey = state.auction;
+      const loc = currentLocation();
+      const a = AUCTIONS[auctionKey];
+      openSheet({
+        title: "Add to watchlist",
+        note: "Uses " + a.name + ", " + loc.label + " " + percent(loc.rate) + ". Change it on the Calculator tab.",
+        fields: [
+          { id: "name", label: "Item name", placeholder: "What are you watching?" },
+          { id: "max", label: "Most you'd pay all-in ($)", money: true },
+        ],
+        saveLabel: "Add",
+        onSave: (v) => {
+          const max = parseFixed(v.max, 2);
+          if (!max) return "Enter the most you'd pay, fees and tax included.";
+          if (safeBid(max, a.lotFee, loc.rate) === 0) return "That's too low to cover a $1 bid plus fees and tax.";
+          addWatch(v.name, max, auctionKey, loc.id);
+          toast("Added to watchlist");
+        },
+      });
+    });
+
+    function renderWatch() {
+      const badge = $("watch-badge");
+      badge.hidden = watchlist.length === 0;
+      badge.textContent = watchlist.length;
+
+      const box = $("watch-list");
+      box.replaceChildren();
+      if (!watchlist.length) {
+        box.append(emptyNote("Nothing here yet. Tap “+ Add item”, or on the Calculator use Budget → Max Bid and tap “Add to watchlist”."));
+        return;
+      }
+
+      for (const w of watchlist) {
+        const a = AUCTIONS[w.auction] || AUCTIONS.vista;
+        const loc = locationOf(w.auction, w.location);
+        const bid = safeBid(w.max, a.lotFee, loc.rate);
+
+        const item = el("div", "item");
+        const top = el("div", "item-top");
+        const left = el("div");
+        left.append(el("div", "item-name", w.name), el("div", "item-meta", "Max all-in " + money(w.max) + " · " + a.name + ", " + loc.label));
+        const right = el("div", "item-right");
+        right.append(el("small", "", "Bid up to"), el("div", "item-big", money(bid)));
+        top.append(left, right);
+
+        const actions = el("div", "item-actions");
+        const won = el("button", "won", "I won it");
+        won.type = "button";
+        won.addEventListener("click", () => wonWatchItem(w, bid));
+        const remove = el("button", "", "Remove");
+        remove.type = "button";
+        remove.addEventListener("click", () => {
+          watchlist = watchlist.filter((x) => x.id !== w.id);
+          saveList(KEYS.watch, watchlist);
+          renderWatch();
+          toast("Removed");
+        });
+        actions.append(won, remove);
+
+        item.append(top, actions);
+        box.append(item);
+      }
+    }
+
+    // "I won it" → ask the winning bid → save to the log → take it off the watchlist.
+    function wonWatchItem(w, suggestedBid) {
+      const a = AUCTIONS[w.auction] || AUCTIONS.vista;
+      const loc = locationOf(w.auction, w.location);
+      openSheet({
+        title: "Nice win! 🎉",
+        note: w.name + " · " + a.name + ", " + loc.label,
+        fields: [{ id: "bid", label: "What did you win it for ($)", value: amountText(suggestedBid), money: true }],
+        saveLabel: "Save to log",
+        onSave: (v) => {
+          const bid = parseFixed(v.bid, 2);
+          if (!bid) return "Enter your winning bid.";
+          addLogEntry(w.name, w.auction, loc, costForBid(bid, a.lotFee, loc.rate));
+          watchlist = watchlist.filter((x) => x.id !== w.id);
+          saveList(KEYS.watch, watchlist);
+          renderWatch();
+          toast("Saved to your log");
+        },
+      });
+    }
+
+
+    // ---- Spending log ----
+    function addLogEntry(name, auctionKey, loc, c) {
+      spendLog.unshift({
+        id: newId(),
+        date: new Date().toISOString(),
+        name: name.trim() || "Item",
+        auction: auctionKey,
+        location: loc.label,
+        rate: loc.rate,          // kept so old entries stay right even if a tax rate changes later
+        bid: c.bid,
+        premium: c.premium,
+        lot: c.lot,
+        tax: c.tax,
+        total: c.total,
+      });
+      saveList(KEYS.log, spendLog);
+      renderLog();
+    }
+
+    function saveWinFromCalculator() {
+      const c = lastResult.cost;
+      const auctionKey = state.auction;
+      const loc = currentLocation();
+      openSheet({
+        title: "Save win to log",
+        note: money(c.bid) + " bid → " + money(c.total) + " all-in · " + AUCTIONS[auctionKey].name + ", " + loc.label,
+        fields: [{ id: "name", label: "What did you win? (optional)", placeholder: "Item name" }],
+        saveLabel: "Save",
+        onSave: (v) => {
+          addLogEntry(v.name, auctionKey, loc, c);
+          toast("Saved to your log");
+        },
+      });
+    }
+
+    function renderLog() {
+      // Totals for this week (starting Sunday), this month and all time.
+      const now = new Date();
+      const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay()).getTime();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      const sum = { week: 0, weekN: 0, month: 0, monthN: 0, all: 0, taxMonth: 0 };
+      for (const e of spendLog) {
+        const t = new Date(e.date).getTime();
+        sum.all += e.total;
+        if (t >= monthStart) { sum.month += e.total; sum.monthN++; sum.taxMonth += e.tax; }
+        if (t >= weekStart) { sum.week += e.total; sum.weekN++; }
+      }
+
+      const items = (n) => n + (n === 1 ? " item" : " items");
+      const stats = $("log-stats");
+      stats.replaceChildren();
+      for (const [k, v, n, accent] of [
+        ["This week", sum.week, items(sum.weekN), true],
+        ["This month", sum.month, items(sum.monthN), false],
+        ["All time", sum.all, items(spendLog.length), false],
+        ["Tax this month", sum.taxMonth, "sales tax paid", false],
+      ]) {
+        const tile = el("div", "stat" + (accent ? " accent" : ""));
+        tile.append(el("div", "k", k), el("div", "v", money(v)), el("div", "n", n));
+        stats.append(tile);
+      }
+
+      $("log-export").disabled = spendLog.length === 0;
+      const box = $("log-list");
+      box.replaceChildren();
+      if (!spendLog.length) {
+        box.append(emptyNote("No wins saved yet. On the Calculator, enter your winning bid and tap “Save win to log”."));
+        return;
+      }
+
+      // Group by month, newest first.
+      let currentMonth = "";
+      for (const e of spendLog) {
+        const d = new Date(e.date);
+        const monthName = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        if (monthName !== currentMonth) {
+          currentMonth = monthName;
+          const monthTotal = spendLog
+            .filter((x) => new Date(x.date).toLocaleDateString("en-US", { month: "long", year: "numeric" }) === monthName)
+            .reduce((total, x) => total + x.total, 0);
+          const head = el("div", "month-head");
+          head.append(el("span", "", monthName), el("span", "", money(monthTotal)));
+          box.append(head);
+        }
+
+        const row = el("div", "log-row");
+        const grow = el("div", "grow");
+        const auctionName = (AUCTIONS[e.auction] || { name: e.auction }).name;
+        grow.append(
+          el("div", "item-name", e.name),
+          el("div", "item-meta", d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " · " + auctionName + ", " + e.location + " · bid " + money(e.bid))
+        );
+        const del = el("button", "x-btn", "×");
+        del.type = "button";
+        del.setAttribute("aria-label", "Delete " + e.name);
+        del.addEventListener("click", () => {
+          if (!confirm("Delete “" + e.name + "” (" + money(e.total) + ") from your log?")) return;
+          spendLog = spendLog.filter((x) => x.id !== e.id);
+          saveList(KEYS.log, spendLog);
+          renderLog();
+        });
+        row.append(grow, el("div", "log-total", money(e.total)), del);
+        box.append(row);
+      }
+    }
+
+    // Export the log as a spreadsheet file (CSV opens in Excel, Numbers and Google Sheets).
+    function csvCell(value) {
+      let text = String(value);
+      if (/^[=+\-@]/.test(text)) text = "'" + text;              // stop spreadsheets treating it as a formula
+      return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+
+    $("log-export").addEventListener("click", () => {
+      const dollars = (cents) => (cents / 100).toFixed(2);
+      const header = ["Date", "Item", "Auction", "Location", "Tax rate", "Winning bid", "Buyer premium", "Lot fee", "Sales tax", "Total"];
+      const rows = spendLog.slice().reverse().map((e) => [
+        new Date(e.date).toLocaleDateString("en-US"),
+        e.name,
+        (AUCTIONS[e.auction] || { name: e.auction }).name,
+        e.location,
+        percent(e.rate),
+        dollars(e.bid), dollars(e.premium), dollars(e.lot), dollars(e.tax), dollars(e.total),
+      ]);
+      const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+      const today = new Date().toISOString().slice(0, 10);
+      downloadBlob(new Blob(["﻿" + csv], { type: "text/csv" }), "auction-spending-" + today + ".csv");
+    });
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
+
+    // ---- History (last 20 calculations) ----
+    // We wait until you stop typing for 1.5 s, so "7" → "75" saves once, not twice.
+    let historyTimer = 0;
+    let pendingHistory = null;
+
+    function scheduleHistory(r) {
+      clearTimeout(historyTimer);
+      pendingHistory = null;
+      if (!r) return;
+      pendingHistory = {
+        mode: state.mode,
+        auction: state.auction,
+        location: currentLocation().id,
+        amount: r.amount,
+        result: state.mode === "total" ? r.cost.total : r.safe,
+      };
+      historyTimer = setTimeout(flushHistory, 1500);
+    }
+
+    function flushHistory() {
+      clearTimeout(historyTimer);
+      const h = pendingHistory;
+      pendingHistory = null;
+      if (!h) return;
+      // Same calculation as one already in the list? Take the old one out, so it just moves to the top.
+      calcHistory = calcHistory.filter((x) => !(x.mode === h.mode && x.auction === h.auction && x.location === h.location && x.amount === h.amount));
+      calcHistory.unshift({ ...h, time: Date.now() });
+      calcHistory = calcHistory.slice(0, 20);
+      saveList(KEYS.history, calcHistory);
+      if (!$("view-history").hidden) renderHistory();
+    }
+
+    function renderHistory() {
+      $("history-clear").disabled = calcHistory.length === 0;
+      const box = $("history-list");
+      box.replaceChildren();
+      if (!calcHistory.length) {
+        box.append(emptyNote("Your calculations will show up here."));
+        return;
+      }
+      for (const h of calcHistory) {
+        const a = AUCTIONS[h.auction] || AUCTIONS.vista;
+        const loc = locationOf(h.auction, h.location);
+        const button = el("button", "hist");
+        button.type = "button";
+        const line = el("div");
+        if (h.mode === "total") line.append("Bid " + money(h.amount) + " → ", el("b", "", money(h.result)), " all-in");
+        else line.append("Budget " + money(h.amount) + " → bid ", el("b", "", money(h.result)));
+        button.append(line, el("div", "item-meta", a.name + ", " + loc.label + " · " + timeAgo(h.time)));
+        button.addEventListener("click", () => openFromHistory(h));
+        box.append(button);
+      }
+    }
+
+    function openFromHistory(h) {
+      if (!(h.auction in AUCTIONS)) return;
+      state.location[h.auction] = locationOf(h.auction, h.location).id;
+      state.amounts[h.mode] = amountText(h.amount);
+      setAuction(h.auction);
+      setMode(h.mode);
+      showView("calc");
+    }
+
+    $("history-clear").addEventListener("click", () => {
+      if (!confirm("Clear all history?")) return;
+      calcHistory = [];
+      saveList(KEYS.history, calcHistory);
+      renderHistory();
+    });
+
+
+    // ---- Share the breakdown as a picture ----
+    // We draw the result onto an invisible canvas (a drawing surface), turn it into a PNG,
+    // then open the iPhone share menu (Messages, WhatsApp, Save Image…). Computers download it instead.
+    const SHARE_THEME = {
+      vista:  { glow1: "rgba(255,128,32,0.55)", glow2: "rgba(230,38,30,0.45)", text: "#c8410b", soft: "#fff2ea", c1: "#e8490f", c2: "#ff9248" },
+      macbid: { glow1: "rgba(70,130,255,0.5)",  glow2: "rgba(30,50,190,0.55)", text: "#1d47c8", soft: "#eef3ff", c1: "#1f4fd8", c2: "#5b8cff" },
+    };
+    const FONT = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif";
+
+    function roundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawShareImage(r) {
+      const theme = SHARE_THEME[state.auction];
+      const loc = currentLocation();
+      const rows = (r.topRows ? [r.topRows[0], r.topRows[2]] : []).concat(r.rows);
+
+      // Work out the layout first, so the picture is exactly as tall as it needs to be.
+      const ROW_H = 78;
+      const firstRowY = 330;
+      const boxY = firstRowY + rows.length * ROW_H + 10;   // total box
+      const barY = boxY + 250;                             // colored bar
+      const noteY = barY + 92;                             // small note inside the card
+      const cardBottom = noteY + 56;
+      const W = 1080, H = cardBottom + 110;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      // Dark background + glow
+      ctx.fillStyle = "#131417";
+      ctx.fillRect(0, 0, W, H);
+      for (const [x, color] of [[260, theme.glow1], [820, theme.glow2]]) {
+        const g = ctx.createRadialGradient(x, 0, 0, x, 0, 620);
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, 700);
+      }
+
+      // Title
+      ctx.fillStyle = "#fff";
+      ctx.font = "800 58px " + FONT;
+      ctx.fillText("Auction Link Calculator", 80, 130);
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.font = "500 34px " + FONT;
+      ctx.fillText(AUCTIONS[state.auction].name + " · " + loc.label + " " + percent(loc.rate), 80, 186);
+
+      // White card
+      ctx.fillStyle = "#fff";
+      roundedRect(ctx, 60, 236, W - 120, cardBottom - 236, 44);
+      ctx.fill();
+
+      // Rows
+      let y = firstRowY;
+      for (const [label, value, style] of rows) {
+        ctx.font = (style ? "700 " : "500 ") + "36px " + FONT;
+        ctx.fillStyle = style ? "#15171a" : "#7a7f87";
+        ctx.textAlign = "left";
+        ctx.fillText(label, 120, y);
+        ctx.font = "700 38px " + FONT;
+        ctx.fillStyle = "#15171a";
+        ctx.textAlign = "right";
+        ctx.fillText(value, W - 120, y);
+        ctx.fillStyle = "#e8eaee";
+        ctx.fillRect(120, y + 26, W - 240, 2);
+        y += ROW_H;
+      }
+      ctx.textAlign = "left";
+
+      // Total box
+      ctx.fillStyle = theme.soft;
+      roundedRect(ctx, 110, boxY, W - 220, 210, 34);
+      ctx.fill();
+      ctx.fillStyle = theme.text;
+      ctx.font = "700 30px " + FONT;
+      ctx.fillText("TOTAL", 150, boxY + 62);
+      ctx.font = "800 112px " + FONT;
+      ctx.fillText(money(r.cost.total), 146, boxY + 178);
+
+      // Stacked bar
+      const parts = [[r.cost.bid, theme.c1], [r.cost.premium, theme.c2], [r.cost.lot, "#b9bec6"], [r.cost.tax, "#3a3f47"]];
+      let x = 120;
+      const barW = W - 240;
+      ctx.save();
+      roundedRect(ctx, 120, barY, barW, 22, 11);
+      ctx.clip();
+      for (const [cents, color] of parts) {
+        const w = Math.max(cents > 0 ? 8 : 0, (cents / r.cost.total) * barW);
+        ctx.fillStyle = color;
+        ctx.fillRect(x, barY, w, 22);
+        x += w + 4;
+      }
+      ctx.restore();
+
+      // Footer
+      ctx.fillStyle = "#7a7f87";
+      ctx.font = "500 26px " + FONT;
+      ctx.fillText("Estimate · confirm on your official auction invoice", 120, noteY);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.font = "600 28px " + FONT;
+      ctx.textAlign = "center";
+      ctx.fillText(location.host + location.pathname.replace(/index\.html$/, ""), W / 2, cardBottom + 70);
+      return canvas;
+    }
+
+    $("share").addEventListener("click", async () => {
+      if (!lastResult) return;
+      flushHistory();
+      const canvas = drawShareImage(lastResult);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) { toast("Couldn't make the picture"); return; }
+      const file = new File([blob], "auction-total.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Auction total" });
+        } catch (err) {
+          if (err.name !== "AbortError") downloadBlob(blob, file.name);   // AbortError = you closed the share menu
+        }
+      } else {
+        downloadBlob(blob, file.name);
+        toast("Picture downloaded");
+      }
+    });
+
+
+    // ---- Tab bar ----
+    document.querySelectorAll("#tabbar button").forEach((b) =>
+      b.addEventListener("click", () => showView(b.dataset.view)));
+
     // ---- First run ----
     state = loadState();
     pressPill("mode-pills", "mode", "total");
     setAuction(state.auction);
     setMode("total");
+    renderWatch();
+    renderLog();
+    renderHistory();
+    showView("calc");
 
     // Turn on offline support (see sw.js). Only works on https or localhost, so we check first.
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {

@@ -1,15 +1,23 @@
 # Auction Link Calculator
 
-A simple calculator for Vista Auction and MacBid buyers. Type a bid and see your real all-in total, or type a budget and see the most you can bid.
+A calculator for Vista Auction and MacBid buyers. Type a bid and see your real all-in total, or type a budget and see the most you can bid.
 
-## How to open it
+**Live website:** https://yaoda0522.github.io/auction-link-calculator/
 
-1. Find `index.html` in this folder (Finder → coast calculator app).
-2. Double-click it. It opens in your web browser.
+On iPhone, open it in Safari → Share → **Add to Home Screen** to install it like an app. It keeps working without internet after the first visit.
 
-That's it. No install, no internet needed, no account.
+## Features
 
-**On your iPhone:** AirDrop `index.html` to your phone and open it in the Files app, or wait until we put it online as a website.
+- **Calculator:** bid → total, or budget → max bid, with a slider and a cost breakdown bar.
+- **Bid ladder:** totals for bids just below and above yours. Tap a row to use it. In budget mode, green means the bid fits and red means it's over.
+- **Watchlist:** save items with the most you'd pay all-in, and see the max bid for each. Tap **I won it** to move one into your log.
+- **Spending log:** your saved wins, with totals for this week, this month and all time, plus the tax you paid. Use **Export CSV** to get a spreadsheet for your taxes.
+- **History:** your last 20 calculations. Tap one to open it again.
+- **Share:** turns the breakdown into a picture you can text or post.
+
+## Working on it locally
+
+Double-click `index.html` to open it in your browser. No install is needed. Publishing is just saving a new version and sending it to GitHub; the website updates in about a minute.
 
 ## Fees and locations
 
@@ -22,7 +30,7 @@ Both auctions charge a 15% buyer premium. Tax rates come from the official NC an
 
 ## What it remembers
 
-Only your auction and the last location you picked for each auction, saved on your own device so you don't have to pick them every time. Bid and budget amounts are never saved, and nothing is ever sent anywhere.
+Everything stays on your own device and is never sent anywhere: your auction and pickup location, History, Watchlist and Spending log. Clearing your browser's website data deletes them, so export your log first if you want to keep it.
 
 ## How the math works
 
