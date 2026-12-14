@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<!--
+  Auction Link Calculator
+  Everything lives in this one file, in three parts:
+    1. <style>  – how it LOOKS and MOVES   (near the top)
+    2. <body>   – what's ON the page
+    3. <script> – the BRAIN: math + what happens when you tap or type (at the bottom)
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Makes the page fit phone screens instead of showing a tiny desktop page -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131417">
+  <meta name="description" content="Your real all in cost at Vista Auction and MacBid: bid to total, budget to max bid.">
+  <title>Auction Link Calculator</title>
+
+  <!-- Makes it installable: Safari → Share → Add to Home Screen gives a real app icon -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Auction Calc">
+
+  <!-- =================================================================
+       PART 1: STYLE (the look + the animations)
+       Each block reads as:  which-things { property: value; }
+       ================================================================= -->
+  <style>
+    /* "Registering" the accent colors tells the browser they ARE colors,
+       so it can smoothly fade between orange and blue instead of jumping. */
+    @property --accent      { syntax: "<color>"; inherits: true; initial-value: #e8490f; }
+    @property --accent-2    { syntax: "<color>"; inherits: true; initial-value: #ff9248; }
+    @property --accent-text { syntax: "<color>"; inherits: true; initial-value: #c8410b; }
+    @property --accent-ring { syntax: "<color>"; inherits: true; initial-value: rgba(232, 73, 15, 0.22); }
+    @property --accent-soft { syntax: "<color>"; inherits: true; initial-value: #fff2ea; }
+
+    :root {
+      --bg: #131417;                       /* dark charcoal */
+      --card: rgba(255, 255, 255, 0.94);   /* white "glass" */
+      --text: #15171a;
+      --muted: #7a7f87;
+      --line: #e8eaee;
+      --track: #f1f2f5;
+      --good: #16a34a;
+      --bad: #dc2626;
+      --ease: cubic-bezier(0.22, 0.8, 0.24, 1);   /* fast start, soft landing */
+    }
+
+    /* Each auction's colors. Switching auction just flips body's data-auction. */
+    body[data-auction="vista"] {
+      --accent: #e8490f;
+      --accent-2: #ff9248;
+      --accent-text: #c8410b;
+      --accent-ring: rgba(232, 73, 15, 0.22);
+      --accent-soft: #fff2ea;
+    }
+    body[data-auction="macbid"] {
+      --accent: #1f4fd8;
+      --accent-2: #5b8cff;
+      --accent-text: #1d47c8;
+      --accent-ring: rgba(31, 79, 216, 0.22);
+      --accent-soft: #eef3ff;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }   /* anything marked hidden stays hidden */
+    html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      font-size: 17px;   /* 16px or more stops iPhone from zooming in when you tap a box */
+      line-height: 1.4;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: --accent 0.45s var(--ease), --accent-2 0.45s var(--ease), --accent-text 0.45s var(--ease),
+                  --accent-ring 0.45s var(--ease), --accent-soft 0.45s var(--ease);
+    }
+
+    /* ----- The glow at the top: two layers that cross-fade ----- */
+    .glow {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 560px;
+      pointer-events: none;
+      transition: opacity 0.5s var(--ease);
+    }
+    .glow-vista {
+      background:
+        radial-gradient(55% 65% at 25% 0%, rgba(255, 128, 32, 0.55), transparent 70%),
+        radial-gradient(50% 60% at 80% 0%, rgba(230, 38, 30, 0.45), transparent 70%);
+    }
+    .glow-macbid {
+      opacity: 0;
+      background:
+        radial-gradient(55% 65% at 25% 0%, rgba(70, 130, 255, 0.5), transparent 70%),
+        radial-gradient(50% 60% at 80% 0%, rgba(30, 50, 190, 0.55), transparent 70%);
+    }
+    body[data-auction="macbid"] .glow-vista { opacity: 0; }
+    body[data-auction="macbid"] .glow-macbid { opacity: 1; }
+
+    /* ----- Page column ----- */
+    .page {
+      position: relative;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: calc(32px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 600px) { .page { padding-top: 64px; } }
+
+    header { color: #fff; margin: 0 6px 22px; animation: rise 0.5s var(--ease) both; }
+    h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    .tagline { margin: 6px 0 0; font-size: 15px; color: rgba(255, 255, 255, 0.65); }
+
+    /* ----- The glass card ----- */
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 20px;
+      background: var(--card);
+      -webkit-backdrop-filter: blur(24px) saturate(1.4);
+      backdrop-filter: blur(24px) saturate(1.4);
+      border-radius: 28px;
+      box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+      animation: rise 0.5s 0.06s var(--ease) both;   /* fade + slide in on load */
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    .label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ----- Pill toggles with a sliding highlight ----- */
+    .pills {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 5px;
+      background: var(--track);
+      border-radius: 999px;
+    }
+    .pill-indicator {
+      position: absolute;
+      top: 5px; bottom: 5px; left: 5px;
+      width: calc(50% - 5px);
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      box-shadow: 0 8px 18px -8px var(--accent);
+      transition: transform 0.32s var(--ease);
+    }
+    .pills[data-index="1"] .pill-indicator { transform: translateX(100%); }
+    .pills button {
+      position: relative;   /* sits on top of the sliding highlight */
+      min-height: 48px;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: clamp(14px, 3.9vw, 16px);   /* shrinks a little on small phones so labels stay on one line */
+      font-weight: 600;
+      white-space: nowrap;
+      color: var(--text);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: color 0.25s var(--ease), transform 0.12s var(--ease);
+    }
+    .pills button[aria-pressed="true"] { color: #fff; }
+
+    /* ----- Lot fee + tax row ----- */
+    .settings { display: grid; grid-template-columns: 88px 1fr; gap: 12px; }
+    .fixed-value {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      background: var(--track);
+      border-radius: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    select, .text-input {
+      width: 100%;
+      min-height: 50px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: 16px;
+      color: var(--text);
+      background: #fff;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    select {
+      padding-right: 34px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 20px) 52%, calc(100% - 15px) 52%;
+      background-size: 5px 5px;
+      background-repeat: no-repeat;
+      text-overflow: ellipsis;
+    }
+    select:focus, .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-ring);   /* accent glow on focus */
+    }
+
+    /* ----- Big amount input ----- */
+    .amount {
+      display: flex;
+      align-items: center;
+      background: #fff;
+      border: 1.5px solid var(--line);
+      border-radius: 20px;
+      padding: 0 16px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .amount:focus-within { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-ring); }
+    .amount span { font-size: 30px; font-weight: 600; color: var(--muted); }
+    .amount input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font: inherit;
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      padding: 12px 6px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .amount input::placeholder { color: #c9ccd1; }
+
+    /* ----- Slider ----- */
+    .slider {
+      --fill: 0%;
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      height: 30px;
+      margin: 14px 0 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .slider:focus { outline: none; }
+    .slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent)) 0 / var(--fill) 100% no-repeat, var(--track);
+    }
+    .slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 26px; height: 26px;
+      margin-top: -10px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      transition: transform 0.15s var(--ease), box-shadow 0.2s;
+    }
+    .slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+    .slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px var(--accent-ring); }
+    .slider::-moz-range-track { height: 6px; border-radius: 99px; background: var(--track); }
+    .slider::-moz-range-progress { height: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+    .slider::-moz-range-thumb {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--accent);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+    .slider-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ----- Quick amount chips ----- */
+    .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
+    .chip {
+      min-height: 44px;
+      padding: 0;
+      border: 1.5px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s var(--ease), background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+
+    /* Every button shrinks a little when pressed – feels physical */
+    button:active { transform: scale(0.95); }
+
+    /* ----- Hint (shown instead of results until there's a valid amount) ----- */
+    .hint {
+      margin: 0;
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--track);
+      border-radius: 18px;
+    }
+
+    /* ----- Breakdown rows ----- */
+    .rows { margin: 0; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .row dt { color: var(--muted); }
+    .row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .row.strong dt { color: var(--text); font-weight: 600; }
+    .row.strong dd { font-weight: 800; }
+    .section-title { margin: 18px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+
+    /* Rows fade in one by one (each row gets its own --i: 0, 1, 2…) */
+    .stagger > *, .stagger-item { animation: rowIn 0.32s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ----- Total ----- */
+    .total {
+      margin-top: 16px;
+      padding: 18px 20px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, var(--accent-soft), #fff 80%);
+      box-shadow: inset 0 0 0 1.5px var(--accent-ring);
+    }
+    .total-label { font-size: 13px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent-text); }
+    .total-value {
+      display: block;
+      margin-top: 2px;
+      font-size: clamp(36px, 11vw, 46px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--accent-text);
+      font-variant-numeric: tabular-nums;
+    }
+    .total.pulse { animation: pulse 0.38s var(--ease); }
+    @keyframes pulse {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.03); box-shadow: inset 0 0 0 1.5px var(--accent-ring), 0 10px 30px -12px var(--accent); }
+      100% { transform: scale(1); }
+    }
+
+    .after { margin: 12px 2px 0; display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 15px; }
+    .after b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* ----- Stacked cost bar + legend ----- */
+    .bar {
+      display: flex;
+      gap: 3px;
+      height: 12px;
+      margin-top: 18px;
+      border-radius: 99px;
+      overflow: hidden;
+      background: var(--track);
+    }
+    .seg { height: 100%; flex: 0 1 0%; transition: flex-basis 0.45s var(--ease), background 0.45s; }
+    .seg.has { min-width: 4px; }
+    .c-bid { background: var(--accent); }
+    .c-premium { background: var(--accent-2); }
+    .c-lot { background: #b9bec6; }
+    .c-tax { background: #3a3f47; }
+
+    .legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .legend li { display: flex; gap: 8px; min-width: 0; }
+    .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+    .legend .name { display: block; font-size: 13px; color: var(--muted); }
+    .legend .val { display: block; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ----- Profit hint ----- */
+    .profit { padding-top: 18px; border-top: 1px solid var(--line); }
+    .profit-out {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-weight: 800;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+      animation: rowIn 0.3s var(--ease) both;
+    }
+    .profit-out.good { color: var(--good); background: #ecfdf3; }
+    .profit-out.bad  { color: var(--bad);  background: #fef2f2; }
+    .profit-out small { font-size: 13px; font-weight: 600; }
+    .profit-note { margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
+
+    /* ----- Copy + Reset ----- */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .actions button {
+      min-height: 50px;
+      border: 0;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s var(--ease), opacity 0.2s, box-shadow 0.2s;
+    }
+    #copy { color: #fff; background: linear-gradient(135deg, var(--accent-2), var(--accent)); box-shadow: 0 10px 22px -10px var(--accent); }
+    #copy:disabled { opacity: 0.4; box-shadow: none; cursor: default; transform: none; }
+    #reset { color: var(--text); background: var(--track); }
+
+    .disclaimer { margin: 18px 10px 0; font-size: 13px; text-align: center; color: rgba(255, 255, 255, 0.5); }
+    .disclaimer.small { margin-top: 10px; font-size: 12px; color: rgba(255, 255, 255, 0.4); }
+    .disclaimer a { color: rgba(255, 255, 255, 0.7); }
+
+    /* Screen readers only: hidden visually, still read aloud */
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* If the phone is set to "Reduce Motion", turn the animations off */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+
+<body data-auction="vista">
+  <!-- =================================================================
+       PART 2: THE PAGE (what's on screen, top to bottom)
+       ================================================================= -->
+  <div class="glow glow-vista"></div>
+  <div class="glow glow-macbid"></div>
+
+  <div class="page">
+    <header>
+      <h1>Auction Link Calculator</h1>
+      <p class="tagline">Your real all in cost at Vista Auction and MacBid.</p>
+    </header>
+
+    <main class="card">
+      <!-- Auction toggle. "data-auction" is a custom tag the script reads. -->
+      <div class="pills" id="auction-pills" role="group" aria-label="Auction">
+        <span class="pill-indicator"></span>
+        <button type="button" data-auction="vista">Vista Auction</button>
+        <button type="button" data-auction="macbid">MacBid</button>
+      </div>
+
+      <!-- Lot fee (fixed per auction) + tax location (the list changes with the auction) -->
+      <div class="settings">
+        <div>
+          <span class="label">Lot fee</span>
+          <div class="fixed-value" id="lot-fee"></div>
+        </div>
+        <div>
+          <label class="label" for="tax-location">Sales tax</label>
+          <select id="tax-location"></select>   <!-- the script fills in the locations -->
+        </div>
+      </div>
+
+      <!-- Mode toggle -->
+      <div class="pills" id="mode-pills" role="group" aria-label="Mode">
+        <span class="pill-indicator"></span>
+        <button type="button" data-mode="total">Bid → Total</button>
+        <button type="button" data-mode="maxbid">Budget → Max Bid</button>
+      </div>
+
+      <!-- The big amount box, slider and chips (shared by both modes) -->
+      <div>
+        <label class="label" for="amount" id="amount-label">How much did you win it for</label>
+        <div class="amount"><span>$</span><input id="amount" type="text" inputmode="decimal" autocomplete="off"></div>
+        <input class="slider" id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Amount slider">
+        <div class="slider-scale"><span>$0</span><span>$1,000</span></div>
+        <div class="chips" id="chips">
+          <button type="button" class="chip" data-amount="50">$50</button>
+          <button type="button" class="chip" data-amount="100">$100</button>
+          <button type="button" class="chip" data-amount="190">$190</button>
+          <button type="button" class="chip" data-amount="250">$250</button>
+          <button type="button" class="chip" data-amount="500">$500</button>
+        </div>
+      </div>
+
+      <!-- Either the hint OR the results are visible -->
+      <p class="hint" id="hint"></p>
+
+      <section id="results" hidden>
+        <div id="rows"></div>
+        <div class="total" id="total">
+          <span class="total-label">Total</span>
+          <span class="total-value" id="total-value">$0.00</span>
+        </div>
+        <p class="after" id="after" hidden><span id="after-label"></span><b id="after-value"></b></p>
+
+        <div class="bar" id="bar" aria-hidden="true">
+          <span class="seg c-bid"></span><span class="seg c-premium"></span><span class="seg c-lot"></span><span class="seg c-tax"></span>
+        </div>
+        <ul class="legend" id="legend"></ul>
+      </section>
+      <p class="sr-only" id="total-live" aria-live="polite"></p>
+
+      <!-- Optional resale price → profit or loss -->
+      <div class="profit">
+        <label class="label" for="resale">Resale price (optional)</label>
+        <input class="text-input" id="resale" type="text" inputmode="decimal" placeholder="What you can sell it for" autocomplete="off">
+        <div class="profit-out" id="profit-out" hidden><span id="profit-label"></span><span id="profit-value"></span></div>
+        <p class="profit-note" id="profit-note">Before eBay or Facebook selling fees.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="copy" disabled>Copy Results</button>
+        <button type="button" id="reset">Reset</button>
+      </div>
+    </main>
+
+    <p class="disclaimer">
+      Estimated total only. Confirm the final total on the official auction invoice.
+      Tax is calculated on bid plus premium plus lot fee.
+    </p>
+    <p class="disclaimer small">
+      Not affiliated with Vista Auction or MacBid. · <a href="privacy.html">Privacy</a>
+    </p>
+  </div>
+
+  <!-- =================================================================
+       PART 3: THE BRAIN
+       Read it in order: A. settings → B. math → C. screen → D. start-up
+       ================================================================= -->
+  <script>
+    /* ---------------------------------------------------------------
+       A. SETTINGS
+       --------------------------------------------------------------- */
+
+    // Each auction has a fixed lot fee (in cents: 200 = $2.00) and its own pickup locations.
+    // Tax rates are in THOUSANDTHS of a percent so they're whole numbers: 7.25% → 7250.
+    // (Why whole numbers? See "B. MATH" below.)
+    // The first location in each list is the default.
+    const AUCTIONS = {
+      vista: {
+        name: "Vista Auction",
+        lotFee: 200,
+        locations: [
+          { id: "charlotte", label: "Charlotte NC", rate: 8250 },   // 7.25% → 8.25% on July 1, 2026 (transit tax)
+          { id: "monroe",    label: "Monroe NC",    rate: 6750 },
+        ],
+      },
+      macbid: {
+        name: "MacBid",
+        lotFee: 300,
+        locations: [
+          { id: "gastonia",    label: "Gastonia NC",    rate: 7000 },
+          { id: "rockhill",    label: "Rock Hill SC",   rate: 7000 },
+          { id: "greenville",  label: "Greenville SC",  rate: 6000 },
+          { id: "spartanburg", label: "Spartanburg SC", rate: 7000 },
+          { id: "anderson",    label: "Anderson SC",    rate: 7000 },
+        ],
+      },
+    };
+
+    const PREMIUM_PERCENT = 15;
+    const SLIDER_MAX_DOLLARS = 1000;
+
+    // The words above the big box in each mode.
+    const MODES = {
+      total:  { label: "How much did you win it for" },
+      maxbid: { label: "How much is your max total budget" },
+    };
+
+    // The name of the little "drawer" on your device where we remember your choices.
+    const STORAGE_KEY = "auction-link-calculator-v2";
+
+
+    /* ---------------------------------------------------------------
+       B. MATH  (unchanged by the redesign)
+       Computers are sloppy with decimals: 0.1 + 0.2 = 0.30000000000000004.
+       That can make a tax of $15.98625 round to $15.98 instead of $15.99.
+       So we only use WHOLE numbers: money in cents ($190.00 → 19000),
+       tax in thousandths of a percent (7.25% → 7250). Whole-number math is exact.
+       --------------------------------------------------------------- */
+
+    // Read typed text like "190", "190.5", "$1,250.00" as a whole number scaled by 10^decimals.
+    // parseFixed("190.50", 2) → 19050.  Returns null if it isn't a valid positive number.
+    function parseFixed(text, decimals) {
+      const clean = String(text).trim().replace(/[$,%\s]/g, "");
+      if (!/^(\d+\.?\d*|\.\d+)$/.test(clean)) return null;   // letters, minus signs, etc. → null
+      const [whole, frac = ""] = clean.split(".");
+      if (whole.length > 9) return null;                      // absurdly large number
+      const digits = (frac + "0".repeat(decimals + 1)).slice(0, decimals + 1);
+      let n = Number(whole || "0") * 10 ** decimals + Number(digits.slice(0, decimals));
+      if (Number(digits[decimals]) >= 5) n += 1;              // round half up
+      return n;
+    }
+
+    // Divide two whole numbers and round half up. divRoundHalfUp(15986, 1000) → 16
+    function divRoundHalfUp(n, d) {
+      const remainder = n % d;
+      const quotient = (n - remainder) / d;
+      return remainder * 2 >= d ? quotient + 1 : quotient;
+    }
+
+    // MODE 1 — the exact formulas:
+    //   premium  = bid × 0.15
+    //   subtotal = bid + premium + lot fee
+    //   tax      = subtotal × tax rate
+    //   total    = subtotal + tax
+    function costForBid(bidCents, lotCents, rate) {
+      const premium = divRoundHalfUp(bidCents * PREMIUM_PERCENT, 100);
+      const subtotal = bidCents + premium + lotCents;
+      const tax = divRoundHalfUp(subtotal * rate, 100000);  // rate is in thousandths of a percent
+      const total = subtotal + tax;
+      return { bid: bidCents, premium, lot: lotCents, subtotal, tax, total };
+    }
+
+    // MODE 2 — the highest bid (to the cent) whose real invoice total fits the budget.
+    //
+    // Step 1: a first guess from the formula
+    //   max bid = (max total ÷ (1 + tax rate) − lot fee) ÷ 1.15
+    // (rearranged into whole numbers; BigInt – numbers ending in "n" – handles huge ones).
+    //
+    // Step 2: the formula ignores the invoice's rounding to the cent, so it can be off by a cent.
+    // Example: a $95.53 budget at Charlotte gives $74.99, yet a $75 bid costs exactly $95.53.
+    // So we nudge the guess with the real Mode 1 math until it's the highest bid that fits.
+    function maxBidExact(maxCents, lotCents, rate) {
+      const onePlusTax = 100000n + BigInt(rate);
+      const top = (BigInt(maxCents) * 100000n - BigInt(lotCents) * onePlusTax) * 100n;
+      let bid = top > 0n ? Number(top / (115n * onePlusTax)) : 0;
+
+      while (costForBid(bid + 1, lotCents, rate).total <= maxCents) bid += 1;              // one more cent still fits? go up
+      while (bid > 0 && costForBid(bid, lotCents, rate).total > maxCents) bid -= 1;        // over budget? go down
+      return bid;
+    }
+
+    // Safe whole-dollar bid: the exact max bid rounded down to a whole dollar.
+    // Totals only go up as the bid goes up, so anything at or below the exact max bid fits.
+    function safeBid(maxCents, lotCents, rate) {
+      return Math.floor(maxBidExact(maxCents, lotCents, rate) / 100) * 100;
+    }
+
+    // 23649 → "$236.49"
+    function money(cents) {
+      const dollars = Math.floor(cents / 100).toLocaleString("en-US");
+      const pennies = String(cents % 100).padStart(2, "0");
+      return "$" + dollars + "." + pennies;
+    }
+
+    // 7250 → "7.25%", 7000 → "7.00%"
+    function percent(rate) {
+      return (rate / 1000).toFixed(rate % 10 === 0 ? 2 : 3) + "%";
+    }
+
+
+    /* ---------------------------------------------------------------
+       C. SCREEN (read what you typed, show the answer)
+       --------------------------------------------------------------- */
+
+    // Shortcut to grab an element by its id="..."
+    const $ = (id) => document.getElementById(id);
+
+    // True if the phone is set to "Reduce Motion" – then we skip the count-up.
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let state;            // what the app is set to (loaded at start-up)
+    let copyText = "";    // the text for "Copy Results"
+    let lastShape = "";   // which layout is showing – rows only re-animate when this changes
+
+    // The pickup location currently chosen for the current auction.
+    function currentLocation() {
+      const auction = AUCTIONS[state.auction];
+      return auction.locations.find((l) => l.id === state.location[state.auction]) || auction.locations[0];
+    }
+
+    // The Mode 1 breakdown lines for one bid.
+    function invoiceRows(c, rate) {
+      return [
+        ["Winning bid", money(c.bid)],
+        [PREMIUM_PERCENT + "% buyer premium", money(c.premium)],
+        ["Lot fee", money(c.lot)],
+        ["Subtotal", money(c.subtotal), "strong"],
+        ["Estimated sales tax (" + percent(rate) + ")", money(c.tax)],
+      ];
+    }
+
+    // Figure out what to show. Returns either { hint } or the pieces of the result.
+    function calculate() {
+      const lot = AUCTIONS[state.auction].lotFee;
+      const rate = currentLocation().rate;
+      const amount = parseFixed($("amount").value, 2);   // the placeholder is NOT a value – empty box = null
+
+      if (state.mode === "total") {
+        if (!amount) return { hint: "Enter your winning bid to see the total." };   // !amount catches null AND 0
+        const c = costForBid(amount, lot, rate);
+        return { rows: invoiceRows(c, rate), cost: c };
+      }
+
+      // Mode 2
+      if (!amount) return { hint: "Enter your max total budget to see your max bid." };
+      const safe = safeBid(amount, lot, rate);
+      if (safe === 0) return { hint: "That budget is too low to cover a $1 bid plus fees and tax." };
+
+      const c = costForBid(safe, lot, rate);
+      return {
+        topRows: [
+          ["Max total budget", money(amount)],
+          ["Max bid you can place", money(maxBidExact(amount, lot, rate))],
+          ["Safe whole dollar bid", money(safe), "strong"],
+        ],
+        sectionTitle: "If you bid " + money(safe),
+        rows: invoiceRows(c, rate),
+        cost: c,
+        after: ["One dollar higher would cost", money(costForBid(safe + 100, lot, rate).total)],
+      };
+    }
+
+    // Build label/value lines. Each gets --i (0, 1, 2…) so the stagger animation can delay it.
+    function makeRows(rows, startIndex) {
+      const dl = document.createElement("dl");
+      dl.className = "rows stagger-host";
+      rows.forEach(([label, value, style], i) => {
+        const row = document.createElement("div");
+        row.className = "row " + (style || "");
+        row.style.setProperty("--i", startIndex + i);
+        const dt = document.createElement("dt");
+        const dd = document.createElement("dd");
+        dt.textContent = label;
+        dd.textContent = value;
+        row.append(dt, dd);
+        dl.append(row);
+      });
+      return dl;
+    }
+
+    // ---- The total: quick count-up + pulse ----
+    let shownTotal = 0;     // the number currently on screen (moves during the count-up)
+    let countFrame = 0;
+
+    function showTotal(cents) {
+      const el = $("total-value");
+      el.dataset.cents = cents;          // the real final value, even mid-animation
+      $("total-live").textContent = "Total " + money(cents);
+      if (cents === shownTotal) return;
+
+      // Pulse: remove the class, force the browser to notice, add it again → animation restarts
+      const box = $("total");
+      box.classList.remove("pulse");
+      void box.offsetWidth;
+      box.classList.add("pulse");
+
+      cancelAnimationFrame(countFrame);
+      if (reduceMotion) { el.textContent = money(cents); shownTotal = cents; return; }
+
+      const from = shownTotal;
+      const start = performance.now();
+      const duration = 380;              // milliseconds – fast, never slow
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);          // starts fast, slows at the end
+        shownTotal = Math.round(from + (cents - from) * eased);
+        el.textContent = money(shownTotal);
+        if (t < 1) countFrame = requestAnimationFrame(step);
+      };
+      countFrame = requestAnimationFrame(step);
+
+      // Safety net: browsers pause animations in background tabs. Make sure the
+      // real final number is on screen shortly after, no matter what.
+      clearTimeout(showTotal.timer);
+      showTotal.timer = setTimeout(() => {
+        cancelAnimationFrame(countFrame);
+        shownTotal = cents;
+        el.textContent = money(cents);
+      }, duration + 60);
+    }
+
+    // ---- The stacked bar + legend ----
+    function showBar(c) {
+      const parts = [
+        ["Winning bid", c.bid, "c-bid"],
+        ["Buyer premium", c.premium, "c-premium"],
+        ["Lot fee", c.lot, "c-lot"],
+        ["Sales tax", c.tax, "c-tax"],
+      ];
+      const segs = $("bar").children;
+      parts.forEach(([, cents], i) => {
+        const share = (cents / c.total) * 100;
+        segs[i].style.flexBasis = share + "%";
+        segs[i].classList.toggle("has", cents > 0);
+      });
+
+      const legend = $("legend");
+      legend.replaceChildren();
+      for (const [name, cents, color] of parts) {
+        const li = document.createElement("li");
+        li.innerHTML = '<span class="dot"></span><span><span class="name"></span><span class="val"></span></span>';
+        li.querySelector(".dot").classList.add(color);
+        li.querySelector(".name").textContent = name;
+        const pct = Math.round((cents / c.total) * 100);
+        const pctText = cents > 0 && pct === 0 ? "<1%" : pct + "%";   // a real fee never shows as "0%"
+        li.querySelector(".val").textContent = money(cents) + " · " + pctText;
+        legend.append(li);
+      }
+    }
+
+    // ---- Profit or loss against an optional resale price ----
+    function showProfit(totalCents) {
+      const resale = parseFixed($("resale").value, 2);
+      const out = $("profit-out");
+      if (!resale || totalCents === null) { out.hidden = true; return null; }
+
+      const diff = resale - totalCents;
+      out.hidden = false;
+      out.className = "profit-out " + (diff >= 0 ? "good" : "bad");
+      $("profit-label").innerHTML = (diff >= 0 ? "Profit" : "Loss") + " <small>" + (state.mode === "maxbid" ? "at safe bid" : "") + "</small>";
+      $("profit-value").textContent = (diff >= 0 ? "+" : "−") + money(Math.abs(diff));
+      return diff;
+    }
+
+    // ---- Keep the slider and chips in step with the box ----
+    function syncSliderAndChips() {
+      const cents = parseFixed($("amount").value, 2) || 0;
+      const dollars = Math.min(SLIDER_MAX_DOLLARS, Math.floor(cents / 100));
+      const slider = $("slider");
+      slider.value = dollars;
+      slider.style.setProperty("--fill", (dollars / SLIDER_MAX_DOLLARS) * 100 + "%");
+      document.querySelectorAll(".chip").forEach((chip) => {
+        chip.classList.toggle("active", cents > 0 && Number(chip.dataset.amount) * 100 === cents);
+      });
+    }
+
+    // Recalculate and redraw. Runs on every keystroke, slider move, and tap.
+    function render() {
+      syncSliderAndChips();
+      const r = calculate();
+
+      if (r.hint) {
+        $("hint").textContent = r.hint;
+        $("hint").hidden = false;
+        $("results").hidden = true;
+        $("copy").disabled = true;
+        $("total-live").textContent = "";
+        copyText = "";
+        lastShape = "hint";
+        shownTotal = 0;             // so the total counts up from $0 next time
+        showProfit(null);
+        return;
+      }
+
+      // Only re-play the row animation when the layout changes (new mode/auction, or results just appeared),
+      // not on every keystroke – that would feel slow.
+      const shape = state.mode + "/" + state.auction;
+      const animate = shape !== lastShape;
+      lastShape = shape;
+
+      $("hint").hidden = true;
+      $("results").hidden = false;
+
+      const holder = $("rows");
+      holder.replaceChildren();
+      const lines = ["Auction Link Calculator – " + AUCTIONS[state.auction].name + ", " + currentLocation().label];
+      let i = 0;
+
+      if (r.topRows) {
+        holder.append(makeRows(r.topRows, i));
+        i += r.topRows.length;
+        r.topRows.forEach(([l, v]) => lines.push(l + ": " + v));
+        const title = document.createElement("p");
+        title.className = "section-title";
+        title.style.setProperty("--i", i++);
+        title.textContent = r.sectionTitle;
+        holder.append(title);
+        lines.push("", r.sectionTitle + ":");
+      }
+      holder.append(makeRows(r.rows, i));
+      r.rows.forEach(([l, v]) => lines.push(l + ": " + v));
+
+      // Turn the stagger on or off for everything in the holder
+      holder.querySelectorAll(".stagger-host").forEach((el) => el.classList.toggle("stagger", animate));
+      holder.querySelectorAll(".section-title").forEach((el) => el.classList.toggle("stagger-item", animate));
+
+      showTotal(r.cost.total);
+      lines.push("Total: " + money(r.cost.total));
+
+      $("after").hidden = !r.after;
+      if (r.after) {
+        $("after-label").textContent = r.after[0];
+        $("after-value").textContent = r.after[1];
+        lines.push(r.after[0] + ": " + r.after[1]);
+      }
+
+      showBar(r.cost);
+
+      const profit = showProfit(r.cost.total);
+      if (profit !== null) lines.push((profit >= 0 ? "Profit" : "Loss") + " vs resale " + money(parseFixed($("resale").value, 2)) + ": " + money(Math.abs(profit)));
+
+      copyText = lines.join("\n");
+      $("copy").disabled = false;
+    }
+
+
+    /* ---------------------------------------------------------------
+       D. START-UP (remember choices, connect buttons)
+       --------------------------------------------------------------- */
+
+    // Load your saved choices: the auction, and the last location you picked for EACH auction.
+    // Amounts are never saved.
+    function loadState() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { /* nothing saved yet */ }
+      const location = {};
+      for (const key in AUCTIONS) {
+        const ids = AUCTIONS[key].locations.map((l) => l.id);
+        const wanted = saved.location && saved.location[key];
+        location[key] = ids.includes(wanted) ? wanted : ids[0];   // ignore anything unknown
+      }
+      return {
+        mode: "total",
+        auction: saved.auction in AUCTIONS ? saved.auction : "vista",
+        location,
+        amounts: { total: "", maxbid: "" },   // each mode keeps its own number while you switch
+      };
+    }
+
+    function saveState() {
+      const { auction, location } = state;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ auction, location })); } catch { /* saving blocked – app still works */ }
+    }
+
+    // Light up the chosen pill and slide the highlight under it.
+    function pressPill(groupId, attr, value) {
+      const group = $(groupId);
+      const buttons = [...group.querySelectorAll("button")];
+      buttons.forEach((b) => b.setAttribute("aria-pressed", b.dataset[attr] === value ? "true" : "false"));
+      group.dataset.index = buttons.findIndex((b) => b.dataset[attr] === value);
+    }
+
+    // Switching auction: new colors, its lot fee, and its locations in the tax dropdown.
+    function setAuction(key) {
+      state.auction = key;
+      const auction = AUCTIONS[key];
+      document.body.dataset.auction = key;   // this one line swaps every accent color (see the CSS)
+      $("lot-fee").textContent = money(auction.lotFee);
+
+      const select = $("tax-location");
+      select.replaceChildren();
+      for (const loc of auction.locations) {
+        const option = document.createElement("option");
+        option.value = loc.id;
+        option.textContent = loc.label + " " + percent(loc.rate);
+        select.append(option);
+      }
+      select.value = currentLocation().id;
+
+      pressPill("auction-pills", "auction", key);
+      saveState();
+      render();
+    }
+
+    function setMode(key) {
+      state.mode = key;
+      pressPill("mode-pills", "mode", key);
+      $("amount-label").textContent = MODES[key].label;
+      $("amount").value = state.amounts[key];
+      render();
+    }
+
+    function setLocation(id) {
+      state.location[state.auction] = id;
+      saveState();
+      render();
+    }
+
+    // Put a value in the big box (used by the slider and the chips).
+    function setAmount(text) {
+      $("amount").value = text;
+      state.amounts[state.mode] = text;
+      render();
+    }
+
+    // Copy to clipboard. Newer method first; older backup for when the page is opened as a file.
+    async function copyResults() {
+      if (!copyText) return;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(copyText);
+        ok = true;
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = copyText;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.append(area);
+        area.select();
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
+        area.remove();
+      }
+      $("copy").textContent = ok ? "Copied!" : "Couldn't copy";
+      setTimeout(() => ($("copy").textContent = "Copy Results"), 1500);
+    }
+
+    // ---- Connect everything: "when THIS happens, run THAT" ----
+    document.querySelectorAll("#auction-pills button").forEach((b) =>
+      b.addEventListener("click", () => setAuction(b.dataset.auction)));
+
+    document.querySelectorAll("#mode-pills button").forEach((b) =>
+      b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+    $("tax-location").addEventListener("change", (e) => setLocation(e.target.value));
+
+    $("amount").addEventListener("input", (e) => { state.amounts[state.mode] = e.target.value; render(); });
+
+    // Dragging the slider: whole dollars; all the way left (0) empties the box.
+    $("slider").addEventListener("input", (e) => setAmount(e.target.value === "0" ? "" : e.target.value));
+
+    document.querySelectorAll(".chip").forEach((chip) =>
+      chip.addEventListener("click", () => setAmount(chip.dataset.amount)));
+
+    $("resale").addEventListener("input", render);
+
+    $("copy").addEventListener("click", copyResults);
+
+    $("reset").addEventListener("click", () => {
+      state.amounts = { total: "", maxbid: "" };
+      $("amount").value = "";
+      $("resale").value = "";
+      render();
+    });
+
+    // ---- First run ----
+    state = loadState();
+    pressPill("mode-pills", "mode", "total");
+    setAuction(state.auction);
+    setMode("total");
+
+    // Turn on offline support (see sw.js). Only works on https or localhost, so we check first.
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("sw.js").catch(() => { /* offline mode unavailable – app still works */ });
+    }
+  </script>
+</body>
+</html>
