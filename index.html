@@ -291,24 +291,6 @@
     }
     .slider-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-    /* ----- Quick amount chips ----- */
-    .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
-    .chip {
-      min-height: 44px;
-      padding: 0;
-      border: 1.5px solid var(--line);
-      border-radius: 999px;
-      background: #fff;
-      font: inherit;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text);
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-      transition: transform 0.12s var(--ease), background 0.2s, border-color 0.2s, color 0.2s;
-    }
-    .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
-
     /* Every button shrinks a little when pressed – feels physical */
     button:active { transform: scale(0.95); }
 
@@ -396,26 +378,6 @@
     .legend .name { display: block; font-size: 13px; color: var(--muted); }
     .legend .val { display: block; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-    /* ----- Profit hint ----- */
-    .profit { padding-top: 18px; border-top: 1px solid var(--line); }
-    .profit-out {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-top: 12px;
-      padding: 12px 16px;
-      border-radius: 16px;
-      font-weight: 800;
-      font-size: 20px;
-      font-variant-numeric: tabular-nums;
-      animation: rowIn 0.3s var(--ease) both;
-    }
-    .profit-out.good { color: var(--good); background: #ecfdf3; }
-    .profit-out.bad  { color: var(--bad);  background: #fef2f2; }
-    .profit-out small { font-size: 13px; font-weight: 600; }
-    .profit-note { margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
-
     /* ----- Copy + Reset ----- */
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .actions button {
@@ -487,19 +449,12 @@
         <button type="button" data-mode="maxbid">Budget → Max Bid</button>
       </div>
 
-      <!-- The big amount box, slider and chips (shared by both modes) -->
+      <!-- The big amount box and slider (shared by both modes) -->
       <div>
         <label class="label" for="amount" id="amount-label">How much did you win it for</label>
         <div class="amount"><span>$</span><input id="amount" type="text" inputmode="decimal" autocomplete="off"></div>
         <input class="slider" id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Amount slider">
         <div class="slider-scale"><span>$0</span><span>$1,000</span></div>
-        <div class="chips" id="chips">
-          <button type="button" class="chip" data-amount="50">$50</button>
-          <button type="button" class="chip" data-amount="100">$100</button>
-          <button type="button" class="chip" data-amount="190">$190</button>
-          <button type="button" class="chip" data-amount="250">$250</button>
-          <button type="button" class="chip" data-amount="500">$500</button>
-        </div>
       </div>
 
       <!-- Either the hint OR the results are visible -->
@@ -519,14 +474,6 @@
         <ul class="legend" id="legend"></ul>
       </section>
       <p class="sr-only" id="total-live" aria-live="polite"></p>
-
-      <!-- Optional resale price → profit or loss -->
-      <div class="profit">
-        <label class="label" for="resale">Resale price (optional)</label>
-        <input class="text-input" id="resale" type="text" inputmode="decimal" placeholder="What you can sell it for" autocomplete="off">
-        <div class="profit-out" id="profit-out" hidden><span id="profit-label"></span><span id="profit-value"></span></div>
-        <p class="profit-note" id="profit-note">Before eBay or Facebook selling fees.</p>
-      </div>
 
       <div class="actions">
         <button type="button" id="copy" disabled>Copy Results</button>
@@ -820,35 +767,18 @@
       }
     }
 
-    // ---- Profit or loss against an optional resale price ----
-    function showProfit(totalCents) {
-      const resale = parseFixed($("resale").value, 2);
-      const out = $("profit-out");
-      if (!resale || totalCents === null) { out.hidden = true; return null; }
-
-      const diff = resale - totalCents;
-      out.hidden = false;
-      out.className = "profit-out " + (diff >= 0 ? "good" : "bad");
-      $("profit-label").innerHTML = (diff >= 0 ? "Profit" : "Loss") + " <small>" + (state.mode === "maxbid" ? "at safe bid" : "") + "</small>";
-      $("profit-value").textContent = (diff >= 0 ? "+" : "−") + money(Math.abs(diff));
-      return diff;
-    }
-
-    // ---- Keep the slider and chips in step with the box ----
-    function syncSliderAndChips() {
+    // ---- Keep the slider in step with the box ----
+    function syncSlider() {
       const cents = parseFixed($("amount").value, 2) || 0;
       const dollars = Math.min(SLIDER_MAX_DOLLARS, Math.floor(cents / 100));
       const slider = $("slider");
       slider.value = dollars;
       slider.style.setProperty("--fill", (dollars / SLIDER_MAX_DOLLARS) * 100 + "%");
-      document.querySelectorAll(".chip").forEach((chip) => {
-        chip.classList.toggle("active", cents > 0 && Number(chip.dataset.amount) * 100 === cents);
-      });
     }
 
     // Recalculate and redraw. Runs on every keystroke, slider move, and tap.
     function render() {
-      syncSliderAndChips();
+      syncSlider();
       const r = calculate();
 
       if (r.hint) {
@@ -860,7 +790,6 @@
         copyText = "";
         lastShape = "hint";
         shownTotal = 0;             // so the total counts up from $0 next time
-        showProfit(null);
         return;
       }
 
@@ -907,9 +836,6 @@
       }
 
       showBar(r.cost);
-
-      const profit = showProfit(r.cost.total);
-      if (profit !== null) lines.push((profit >= 0 ? "Profit" : "Loss") + " vs resale " + money(parseFixed($("resale").value, 2)) + ": " + money(Math.abs(profit)));
 
       copyText = lines.join("\n");
       $("copy").disabled = false;
@@ -988,7 +914,7 @@
       render();
     }
 
-    // Put a value in the big box (used by the slider and the chips).
+    // Put a value in the big box (used by the slider).
     function setAmount(text) {
       $("amount").value = text;
       state.amounts[state.mode] = text;
@@ -1031,17 +957,11 @@
     // Dragging the slider: whole dollars; all the way left (0) empties the box.
     $("slider").addEventListener("input", (e) => setAmount(e.target.value === "0" ? "" : e.target.value));
 
-    document.querySelectorAll(".chip").forEach((chip) =>
-      chip.addEventListener("click", () => setAmount(chip.dataset.amount)));
-
-    $("resale").addEventListener("input", render);
-
     $("copy").addEventListener("click", copyResults);
 
     $("reset").addEventListener("click", () => {
       state.amounts = { total: "", maxbid: "" };
       $("amount").value = "";
-      $("resale").value = "";
       render();
     });
 
